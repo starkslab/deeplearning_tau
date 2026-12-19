@@ -3,7 +3,7 @@
 Interactive, bilingual (Turkish / English) study notes for DATA.ML.200 Deep Learning, weeks 1–7:
 concepts with figures and animations, collapsible English definitions, and past exam questions with solutions.
 
-**Open the site:** `https://<kullanıcı-adın>.github.io/<repo-adı>/`
+**Open the site:** `https://starkslab.github.io/deeplearning_tau`
 
 Static site: `index.html` + `img/` + `katex/` (no build step, works offline too).
 
