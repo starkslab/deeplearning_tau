@@ -3,9 +3,11 @@
 Interactive, bilingual (Turkish / English) study notes for DATA.ML.200 Deep Learning, weeks 1–7:
 concepts with figures and animations, collapsible English definitions, and past exam questions with solutions.
 
-**Open the site:** `https://starkslab.github.io/deeplearning_tau/`
+**Open the site:** `https://<kullanıcı-adın>.github.io/<repo-adı>/`
 
 Static site: `index.html` + `img/` + `katex/` (no build step, works offline too).
+
+`backprop.html`: animated step-by-step slideshow of a backpropagation exam question (forward, loss, backward through both layers, update); linked from Week 1.
 
 ## Image credits
 

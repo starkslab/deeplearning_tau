@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backpropagation adım adım · DL200</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e4e9ea);--mute:light-dark(#596267,#9eaab0);
+--rule:light-dark(#dde3e5,#22323a);--side:light-dark(#f2f5f5,#091013);
+--teal:light-dark(#0b5d63,#6cc9cf);--tealbg:light-dark(#edf6f6,#0f2528);
+--claret:light-dark(#990f3d,#f2819f);--claretbg:light-dark(#fbf0f3,#28121a);
+--sun:light-dark(#9a6b00,#e6c062);--sunbg:light-dark(#fdf6e3,#231d0c);
+--green:light-dark(#2d6a2d,#93d493);--greenbg:light-dark(#eff7ed,#122210);
+--serif:"Libre Caslon Text",Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--teal)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px clamp(14px,3vw,32px);background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.back{text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
+.ctl{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{border:1px solid var(--rule);background:var(--side);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.pill[aria-pressed=true]{background:var(--teal);color:var(--bg);border-color:var(--teal)}
+main{max-width:1180px;margin:0 auto;padding:18px clamp(14px,3vw,32px) 60px}
+h1{font:700 clamp(24px,3.4vw,34px)/1.15 var(--serif);margin:6px 0 4px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.phases li{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--rule);color:var(--mute);background:var(--side);transition:.25s}
+.phases li.on{color:var(--bg);background:var(--ph);border-color:var(--ph)}
+.phases li.done{color:var(--ink)}
+.stage{border:1px solid var(--rule);border-radius:14px;background:var(--side);padding:10px 10px 4px}
+.stephead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:4px 8px 0}
+.stephead .cnt{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
+.stephead h2{margin:0;font:700 21px/1.25 var(--serif)}
+svg#net{display:block;width:100%;height:auto;max-height:62vh}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px}
+.btn.pri{background:var(--teal);color:var(--bg);border-color:var(--teal)}
+.btn:disabled{opacity:.4;cursor:default}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.dots button{width:13px;height:13px;border-radius:50%;border:1px solid var(--mute);background:transparent;padding:0}
+.dots button.on{background:var(--ink);border-color:var(--ink)}
+.dots button.seen{background:var(--rule)}
+.prog{height:3px;background:var(--rule);border-radius:3px;margin-top:8px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--teal)}
+.prog i.run{animation:prog linear forwards}
+@keyframes prog{from{width:0}to{width:100%}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:14px;margin-top:14px}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+.card{border:1px solid var(--rule);border-radius:12px;padding:12px 16px;background:var(--bg)}
+.card h3{margin:0 0 6px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.card.think{border-left:4px solid var(--sun);background:var(--sunbg)}
+.card.math{border-left:4px solid var(--teal)}
+.think p{margin:0 0 9px}.think p:last-child{margin-bottom:0}
+.think ol,.think ul{margin:4px 0 8px;padding-left:22px}.think li{margin:3px 0}
+.ana{border:1px dashed var(--sun);border-radius:8px;padding:6px 10px;margin:8px 0 0;font-size:15px}
+.ana b:first-child{color:var(--sun)}
+.math .eq{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.math .eq .katex-display{margin:.45em 0}
+.math .note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.fade{animation:fade .45s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cf{color:var(--teal);font-weight:600}.cb{color:var(--claret);font-weight:600}.cn{color:var(--green);font-weight:600}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 2px 0}
+.legend span::before{content:"";display:inline-block;width:18px;height:0;border-top:3px dashed currentColor;vertical-align:middle;margin-right:6px}
+.legend .lf{color:var(--teal)}.legend .lb{color:var(--claret)}.legend .ln{color:var(--green)}
+.legend .ln::before{border-top-style:solid}
+.kbd{font-size:12.5px;color:var(--mute);margin:8px 2px 0}
+
+/* SVG */
+#net text{font-family:Inter,system-ui,sans-serif}
+#net .edge{stroke:var(--mute);stroke-width:1.6;opacity:.55;transition:opacity .35s}
+#net .flow{fill:none;stroke-width:3.2;stroke-dasharray:7 9;opacity:0;transition:opacity .3s}
+#net .flow.on{opacity:1;animation:dashf .8s linear infinite}
+#net .flow.on.b{animation-name:dashb}
+#net .flow.f{stroke:var(--teal)}#net .flow.b{stroke:var(--claret)}
+@keyframes dashf{to{stroke-dashoffset:-16}}@keyframes dashb{to{stroke-dashoffset:16}}
+#net .dot.f{fill:var(--teal)}#net .dot.b{fill:var(--claret)}
+#net .lab{font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:central;transition:opacity .35s}
+#net .pillbg{fill:var(--side);fill-opacity:.94;stroke:var(--rule);stroke-width:1;transition:opacity .35s}
+#net .pillbg.dim{opacity:.22}
+#net .lab.w{fill:var(--ink)}#net .lab.g{fill:var(--claret)}#net .lab.n{fill:var(--green)}#net .lab.f{fill:var(--teal)}#net .lab.b{fill:var(--claret)}
+#net .tag{font-size:13.5px;font-weight:700}
+#net .bias{font-size:12.5px;font-weight:600}
+#net .node circle{fill:var(--bg);stroke:var(--ink);stroke-width:2;transition:stroke .3s,fill .3s}
+#net .node .nm{font-size:11px;fill:var(--mute);text-anchor:middle;font-weight:600}
+#net .node .val{font-size:15px;fill:var(--ink);text-anchor:middle;font-weight:700}
+#net .node .val.sm{font-size:12px}
+#net .node.in circle{fill:var(--tealbg);stroke:var(--teal)}
+#net .node.dead circle{fill:var(--side);stroke:var(--mute);stroke-dasharray:4 4}
+#net .node.dead .val{fill:var(--mute)}
+#net .node.open circle{stroke:var(--green);stroke-width:4}
+#net .node.closed circle{stroke:var(--claret);stroke-width:4;stroke-dasharray:none}
+#net .node, #net .lossbox, #net .lab{transition:opacity .35s}
+#net .dim{opacity:.22}
+#net .lossbox rect{fill:var(--bg);stroke:var(--ink);stroke-width:2;transition:.3s}
+#net .lossbox.hot rect{stroke:var(--claret);stroke-width:3;fill:var(--claretbg)}
+#net .lossbox.bad rect{stroke:var(--claret);stroke-width:3;fill:var(--claretbg)}
+#net .lossbox text{text-anchor:middle;fill:var(--ink)}
+#net .lossbox .lt{font-size:12px;fill:var(--mute);font-weight:700;letter-spacing:.06em}
+#net .lossbox .lv{font-size:15px;font-weight:600}
+#net .lossbox .lL{font-size:19px;font-weight:700}
+#net .cap{font-size:12.5px;fill:var(--mute);text-anchor:middle;font-weight:600}
+#net .pop{animation:pop .5s ease}
+@keyframes pop{0%{opacity:0}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#net .flow.on{animation:none}.fade,#net .pop{animation:none}#net .dot{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="back" id="back" href="index.html#mlpcalc">← DL200</a>
+  <div class="ctl">
+    <button class="pill" id="lt" aria-pressed="true">TR</button><button class="pill" id="le" aria-pressed="false">EN</button>
+    <button class="pill" id="th" aria-label="theme">◐</button>
+  </div>
+</header>
+<main>
+  <h1 id="h1"></h1>
+  <p class="sub" id="sub"></p>
+  <ol class="phases" id="phases"></ol>
+  <section class="stage" aria-live="polite">
+    <div class="stephead"><span class="cnt" id="cnt"></span><h2 id="stitle"></h2></div>
+    <svg id="net" viewBox="0 0 960 432" role="img"></svg>
+  </section>
+  <div class="controls">
+    <button class="btn" id="prev"></button>
+    <button class="btn pri" id="play"></button>
+    <button class="btn" id="next"></button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="prog"><i id="bar"></i></div>
+  <div class="legend" id="legend"></div>
+  <div class="cols">
+    <section class="card think"><h3 id="hthink"></h3><div id="think"></div></section>
+    <section class="card math"><h3 id="hmath"></h3><div id="math"></div></section>
+  </div>
+  <p class="kbd" id="kbd"></p>
+</main>
+<script src="katex/katex.min.js"></script>
+<script>
+"use strict";
+const R = String.raw;
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang = store.get('dl200.lang') === 'en' ? 'en' : 'tr';
+const root = document.documentElement;
+const savedTheme = store.get('dl200.theme'); if (savedTheme) root.dataset.theme = savedTheme;
+
+const UI = {
+ tr:{title:'Backpropagation adım adım', sub:'E-exam Q2 · 2–3–1 MLP · hidden ve çıkışta ReLU · MSE loss · step size η = 0.1',
+     prev:'◀ Geri', next:'İleri ▶', play:'▶ Oynat', pause:'❚❚ Durdur', step:'Adım', think:'Nasıl düşünmeli?', math:'İşlemler',
+     back:'← DL200 özet', kbd:'Klavye: ← → adım değiştirir, boşluk tuşu oynatır / durdurur.',
+     lf:'forward: değerler soldan sağa', lb:'backward: hata sinyali / gradient sağdan sola', ln:'güncellenmiş ağırlık',
+     caps:['Girdi x','Hidden katman · ReLU','Çıkış · ReLU','Loss (MSE)'],
+     phases:['Forward','Loss','Backward · 2. katman','Update · 2. katman','Backward · 1. katman','Update · 1. katman','Kontrol ve özet']},
+ en:{title:'Backpropagation step by step', sub:'E-exam Q2 · 2–3–1 MLP · ReLU in hidden and output layer · MSE loss · step size η = 0.1',
+     prev:'◀ Back', next:'Next ▶', play:'▶ Play', pause:'❚❚ Pause', step:'Step', think:'How to think', math:'Calculations',
+     back:'← DL200 summary', kbd:'Keyboard: ← → change the step, space plays / pauses.',
+     lf:'forward: values flow left to right', lb:'backward: error signal / gradient flows right to left', ln:'updated weight',
+     caps:['Input x','Hidden layer · ReLU','Output · ReLU','Loss (MSE)'],
+     phases:['Forward','Loss','Backward · layer 2','Update · layer 2','Backward · layer 1','Update · layer 1','Check and summary']}
+};
+const PHC = ['var(--teal)','var(--sun)','var(--claret)','var(--green)','var(--claret)','var(--green)','var(--ink)'];
+
+/* ---------- network geometry ---------- */
+const NR = 34;
+const N = {x1:{x:120,y:140,nm:'x₁',in:1}, x2:{x:120,y:270,nm:'x₂',in:1},
+           h1:{x:420,y:72,nm:'h₁'}, h2:{x:420,y:205,nm:'h₂'}, h3:{x:420,y:338,nm:'h₃'}, o:{x:700,y:205,nm:'out'}};
+const LB = {x:800,y:150,w:140,h:110};
+const E = {};
+for (const j of [1,2,3]) for (const k of [1,2]) E['w'+j+k] = {a:'x'+k, b:'h'+j, t:k===1?0.3:0.7};
+for (const j of [1,2,3]) E['v'+j] = {a:'h'+j, b:'o', t:0.5};
+E.eo = {a:'o', b:'L'};
+const L1 = ['w11','w12','w21','w22','w31','w32'], L2 = ['v1','v2','v3'];
+
+function ends(e){
+  const A = N[e.a];
+  if (e.b === 'L') return [A.x+NR, A.y, LB.x, LB.y+LB.h/2];
+  const B = N[e.b], dx = B.x-A.x, dy = B.y-A.y, d = Math.hypot(dx,dy);
+  return [A.x+dx/d*NR, A.y+dy/d*NR, B.x-dx/d*NR, B.y-dy/d*NR];
+}
+
+/* ---------- steps ---------- */
+const BASE = {
+  nv:{x1:'−1',x2:'2',h1:'',h2:'',h3:'',o:''},
+  el:{w11:['1','w'],w12:['2','w'],w21:['4','w'],w22:['3','w'],w31:['5','w'],w32:['1','w'],v1:['1','w'],v2:['−2','w'],v3:['3','w']},
+  bias:{h1:['b = 3','w'],h2:['b = 2','w'],h3:['b = 1','w'],o:['b = 4','w']},
+  dead:[], loss:{y:'?',L:'?',cls:''}
+};
+const ALL = [...L1, ...L2, 'eo'];
+
+const STEPS = [
+{ph:-1, e:{},
+ t:{tr:'Soru ve plan', en:'The question and the plan'},
+ th:{tr:R`<p>Elimizde bir ağ ve <b>tek bir örnek</b> var: \(x=(-1,2)\), hedef \(t=4\). Amaç: ağırlıkları loss'u azaltacak yönde <b>biraz</b> değiştirmek.</p>
+<p>Bu tip soruda adımlar hep aynıdır:</p>
+<ol><li><span class="cf">Forward</span>: tahmin yap, bütün \(z\) ve \(a\) değerlerini not al.</li><li><b>Loss</b>: ne kadar yanıldığını hesapla.</li><li><span class="cb">Backward</span>: her ağırlık için “bu ağırlığı biraz artırırsam loss ne kadar değişir?” sorusunu cevapla. Bu cevap gradient'tir.</li><li><span class="cn">Update</span>: her ağırlığı gradient'in ters yönüne it: \(w \leftarrow w-\eta\,\nabla\).</li></ol>
+<p>Şekildeki oklar üzerindeki sayılar ağırlıklardır, nöronların altındaki \(b\) değerleri bias'lardır.</p>`,
+     en:R`<p>We have a network and <b>one example</b>: \(x=(-1,2)\), target \(t=4\). Goal: change the weights <b>a little</b> in the direction that lowers the loss.</p>
+<p>The steps of this question type are always the same:</p>
+<ol><li><span class="cf">Forward</span>: make a prediction and write down every \(z\) and \(a\).</li><li><b>Loss</b>: how wrong is the prediction?</li><li><span class="cb">Backward</span>: for every weight, answer “if I increase this weight a little, how much does the loss change?” The answer is the gradient.</li><li><span class="cn">Update</span>: push every weight against its gradient: \(w \leftarrow w-\eta\,\nabla\).</li></ol>
+<p>Numbers on the arrows are the weights; the \(b\) values under the neurons are the biases.</p>`},
+ m:[R`x=\begin{pmatrix}-1\\2\end{pmatrix},\quad t=4,\quad \eta=0.1`,
+    R`W^{(1)}=\begin{bmatrix}1&2\\4&3\\5&1\end{bmatrix},\quad b^{(1)}=\begin{pmatrix}3\\2\\1\end{pmatrix}`,
+    R`w^{(2)}=(1,\,-2,\,3),\quad b^{(2)}=4`,
+    R`f=\mathrm{ReLU}(z)=\max(0,z),\qquad L=(\hat y-t)^2`]},
+
+{ph:0, p:{nv:{h1:'z=6',h2:'z=4',h3:'z=−2'}}, e:{fe:L1, fn:['x1','x2','h1','h2','h3'], flow:[L1,'f']},
+ t:{tr:'Forward 1: hidden nöronların toplamı (pre-activation)', en:'Forward 1: hidden pre-activations'},
+ th:{tr:R`<p>Her hidden nöron kendine gelen okları toplar: <b>ağırlık × girdi</b>, sonra kendi bias'ını ekler.</p>
+<p>Örnek: \(h_1\)'e \(x_1\)'den ağırlığı 1 olan, \(x_2\)'den ağırlığı 2 olan bir ok geliyor, bias'ı 3. Matrisin <b>j. satırı</b> = j. nörona gelen ağırlıklar.</p>
+<p>Bu \(z\) değerlerini sakla. Backward'da ReLU kapısının açık mı kapalı mı olduğuna bunlara bakarak karar vereceksin.</p>`,
+     en:R`<p>Each hidden neuron sums its incoming arrows: <b>weight × input</b>, then adds its own bias.</p>
+<p>Example: \(h_1\) gets an arrow with weight 1 from \(x_1\) and one with weight 2 from \(x_2\); its bias is 3. <b>Row j</b> of the matrix = the weights coming into neuron j.</p>
+<p>Keep these \(z\) values: in the backward pass they decide whether each ReLU gate is open or closed.</p>`},
+ m:[R`z_j=\sum_k W_{jk}\,x_k+b_j`,
+    R`z_1=1\cdot(-1)+2\cdot2+3=\mathbf{6}`,
+    R`z_2=4\cdot(-1)+3\cdot2+2=\mathbf{4}`,
+    R`z_3=5\cdot(-1)+1\cdot2+1=\mathbf{-2}`]},
+
+{ph:0, p:{nv:{h1:'a=6',h2:'a=4',h3:'a=0'}, dead:['h3']},
+ e:{fe:[], fn:['h1','h2','h3'], gate:{h1:'open',h2:'open',h3:'closed'}, tag:{h1:['ReLU(6) = 6','f'],h2:['ReLU(4) = 4','f'],h3:['ReLU(−2) = 0','b']}},
+ t:{tr:'Forward 2: hidden ReLU', en:'Forward 2: hidden ReLU'},
+ th:{tr:R`<p>ReLU bir <b>kapı</b> gibi çalışır: pozitif değer olduğu gibi geçer, negatif değer 0 olur.</p>
+<p>\(z_3=-2<0\) olduğu için \(h_3\) bu girdi için <b>kapalı</b> (“dead”). Bunu not et: geri dönerken bu kapı gradient'i de durduracak.</p>
+<div class="ana"><b>Analoji:</b> ReLU tek yönlü bir vana. Basınç pozitifse su geçer, negatifse vana kapanır. Kapalı vanadan ileri yönde su geçmez, geri yönde de geçmez.</div>`,
+     en:R`<p>ReLU works like a <b>gate</b>: a positive value passes unchanged, a negative value becomes 0.</p>
+<p>\(z_3=-2<0\), so \(h_3\) is <b>closed</b> (“dead”) for this input. Note it: on the way back this gate will also stop the gradient.</p>
+<div class="ana"><b>Analogy:</b> ReLU is a one-way valve. With positive pressure water flows; with negative pressure the valve shuts. A shut valve passes nothing forward and nothing backward.</div>`},
+ m:[R`a_j=\mathrm{ReLU}(z_j)=\max(0,\,z_j)`,
+    R`a=\big(\max(0,6),\ \max(0,4),\ \max(0,-2)\big)=(\mathbf{6},\,\mathbf{4},\,\mathbf{0})`]},
+
+{ph:0, p:{nv:{o:'ŷ=2'}}, e:{fe:L2, fn:['h1','h2','h3','o'], flow:[L2,'f'], gate:{o:'open'}, tag:{o:['zₒ = 2  →  ŷ = 2','f']}},
+ t:{tr:'Forward 3: çıkış nöronu', en:'Forward 3: output neuron'},
+ th:{tr:R`<p>Çıkış nöronu da aynısını yapar: hidden aktivasyonları × 2. katman ağırlıkları, artı bias.</p>
+<p>Soru çıkışta da ReLU kullanıyor. \(z_o=2>0\), yani çıkış kapısı <b>açık</b> ve \(\hat y=z_o\).</p>
+<p>\(h_3\)'ün okunun ağırlığı 3 olsa bile katkısı \(3\cdot0=0\), çünkü o nöron kapalı.</p>`,
+     en:R`<p>The output neuron does the same: hidden activations × layer-2 weights, plus the bias.</p>
+<p>The question uses ReLU at the output as well. \(z_o=2>0\), so the output gate is <b>open</b> and \(\hat y=z_o\).</p>
+<p>Even though the arrow from \(h_3\) has weight 3, it adds \(3\cdot0=0\), because that neuron is closed.</p>`},
+ m:[R`z_o=\sum_j w_j\,a_j+b^{(2)}=1\cdot6+(-2)\cdot4+3\cdot0+4=\mathbf{2}`,
+    R`\hat y=\mathrm{ReLU}(z_o)=\mathrm{ReLU}(2)=\mathbf{2}`]},
+
+{ph:1, p:{loss:{y:'2',L:'4',cls:'hot'}}, e:{fe:['eo'], fn:['o','L'], flow:[['eo'],'f'], tag:{o:['ŷ = 2  <  t = 4','b']}},
+ t:{tr:'Loss: ne kadar yanıldık?', en:'Loss: how wrong are we?'},
+ th:{tr:R`<p>Tahmin 2, hedef 4: tahmin <b>çok düşük</b>. Loss bu farkın karesi.</p>
+<p>Backward'ın cevaplayacağı soru: <b>hangi ağırlığı hangi yöne değiştirirsek \(\hat y\) yükselir ve loss düşer?</b></p>
+<p class="note">Not: bazı çözümler \(\tfrac12\)MSE kullanır. O zaman \(L=2\) olur ve aşağıdaki türevde 2 çarpanı kaybolur. Soruda hangisi verildiyse onu kullan.</p>`,
+     en:R`<p>Prediction 2, target 4: the prediction is <b>too low</b>. The loss is the squared difference.</p>
+<p>The question the backward pass answers: <b>which weight should move in which direction so that \(\hat y\) goes up and the loss goes down?</b></p>
+<p class="note">Note: some solutions use \(\tfrac12\)MSE. Then \(L=2\) and the factor 2 disappears from the derivative below. Use whatever the question gives.</p>`},
+ m:[R`L=(\hat y-t)^2=(2-4)^2=\mathbf{4}`]},
+
+{ph:2, e:{fe:['v1','eo'], fn:['h1','o','L'], flow:[['eo','v1'],'b'], tag:{o:['w → zₒ → ŷ → L','b']}},
+ t:{tr:'Backward fikri: zincir kuralı', en:'The idea of backward: the chain rule'},
+ th:{tr:R`<p>Bir ağırlık loss'u <b>doğrudan</b> etkilemez. Etkisi bir zincir boyunca taşınır: \(w_1\) değişirse \(z_o\) değişir, o zaman \(\hat y\) değişir, o zaman \(L\) değişir.</p>
+<p><b>Zincir kuralı:</b> her halkanın <b>kendi küçük türevini</b> (yerel türev) bul ve hepsini çarp.</p>
+<div class="ana"><b>Analoji: dişli çarklar.</b> 1. çark 1 tur dönünce 2. çark 2 tur dönüyor, 2. çark 1 tur dönünce 3. çark 3 tur dönüyor. O zaman 1. çarkın 1 turu 3. çarkı \(2\times3=6\) tur döndürür. Türevler de halkadan halkaya böyle çarpılır.</div>
+<p>Pratikte loss'tan başlarız ve geriye doğru tek bir <b>hata sinyali</b> taşırız. Her durakta onu bir sayıyla çarparız. Çıkış nöronunun içindeki sinyalin adı \(\delta_o\).</p>`,
+     en:R`<p>A weight does not affect the loss <b>directly</b>. The effect travels along a chain: if \(w_1\) changes, \(z_o\) changes, so \(\hat y\) changes, so \(L\) changes.</p>
+<p><b>Chain rule:</b> find the <b>small derivative of each link</b> (local derivative) and multiply them all.</p>
+<div class="ana"><b>Analogy: gears.</b> When gear 1 turns once, gear 2 turns twice; when gear 2 turns once, gear 3 turns 3 times. So one turn of gear 1 turns gear 3 \(2\times3=6\) times. Derivatives multiply from link to link in the same way.</div>
+<p>In practice we start at the loss and carry one <b>error signal</b> backwards, multiplying it by a number at every stop. The signal inside the output neuron is called \(\delta_o\).</p>`},
+ m:{tr:[R`\frac{\partial L}{\partial w_j}=\underbrace{\frac{\partial L}{\partial \hat y}}_{\text{kare hata}}\cdot\underbrace{\frac{\partial \hat y}{\partial z_o}}_{\text{ReLU}}\cdot\underbrace{\frac{\partial z_o}{\partial w_j}}_{\text{toplam}}`,
+        R`\delta_o\;\equiv\;\frac{\partial L}{\partial z_o}=\frac{\partial L}{\partial \hat y}\cdot\frac{\partial \hat y}{\partial z_o}\qquad(\text{çıkıştaki hata sinyali})`],
+    en:[R`\frac{\partial L}{\partial w_j}=\underbrace{\frac{\partial L}{\partial \hat y}}_{\text{squared error}}\cdot\underbrace{\frac{\partial \hat y}{\partial z_o}}_{\text{ReLU}}\cdot\underbrace{\frac{\partial z_o}{\partial w_j}}_{\text{weighted sum}}`,
+        R`\delta_o\;\equiv\;\frac{\partial L}{\partial z_o}=\frac{\partial L}{\partial \hat y}\cdot\frac{\partial \hat y}{\partial z_o}\qquad(\text{error signal at the output})`]}},
+
+{ph:2, e:{fe:['eo'], fn:['o','L'], flow:[['eo'],'b'], tag:{o:['∂L/∂ŷ = −4','b']}},
+ t:{tr:'Backward 1. halka: loss → ŷ', en:'Backward link 1: loss → ŷ'},
+ th:{tr:R`<p>İlk halka: \(L=(\hat y-t)^2\)'nin \(\hat y\)'ye göre türevi.</p>
+<p>Sonuç <b>negatif</b> (−4). Anlamı: \(\hat y\)'yi artırırsak loss <b>azalır</b>. Bu, “tahmin çok düşük” sezgisiyle uyuşuyor. Sayıyı bulunca işaretini bu şekilde kontrol et.</p>
+<p><b>İşaret tuzağı:</b> \(2(\hat y-t)\) yaz, \(2(t-\hat y)\) değil.</p>`,
+     en:R`<p>First link: the derivative of \(L=(\hat y-t)^2\) with respect to \(\hat y\).</p>
+<p>The result is <b>negative</b> (−4). Meaning: increasing \(\hat y\) <b>lowers</b> the loss. This agrees with “the prediction is too low”. Once you have the number, check its sign this way.</p>
+<p><b>Sign trap:</b> write \(2(\hat y-t)\), not \(2(t-\hat y)\).</p>`},
+ m:[R`\frac{\partial L}{\partial \hat y}=2(\hat y-t)=2(2-4)=\mathbf{-4}`]},
+
+{ph:2, e:{fe:[], fn:['o'], gate:{o:'open'}, tag:{o:['δₒ = −4 · 1 = −4','b']}},
+ t:{tr:'Backward 2. halka: çıkıştaki ReLU kapısı', en:'Backward link 2: the ReLU gate at the output'},
+ th:{tr:R`<p>İkinci halka: \(\hat y=\mathrm{ReLU}(z_o)\) olduğu için ReLU'nun türeviyle çarparız. <b>ReLU zincirin ortasında durduğu için</b> türevi çarpıma girer.</p>
+<p>ReLU'nun türevi kapının durumudur: \(z>0\) ise <b>1</b> (açık, sinyal aynen geçer), \(z\le0\) ise <b>0</b> (kapalı, sinyal ölür). Karar için forward'da hesapladığın \(z_o\)'ya bak.</p>
+<p>\(z_o=2>0\), kapı açık. Sinyal değişmeden geçer: \(\delta_o=-4\).</p>`,
+     en:R`<p>Second link: since \(\hat y=\mathrm{ReLU}(z_o)\), we multiply by the ReLU derivative. <b>ReLU sits in the middle of the chain</b>, so its derivative enters the product.</p>
+<p>The ReLU derivative is the state of the gate: <b>1</b> if \(z>0\) (open, the signal passes unchanged), <b>0</b> if \(z\le0\) (closed, the signal dies). To decide, look at the \(z_o\) from the forward pass.</p>
+<p>\(z_o=2>0\): the gate is open and the signal passes unchanged: \(\delta_o=-4\).</p>`},
+ m:[R`\mathrm{ReLU}'(z)=\begin{cases}1 & z>0\\ 0 & z\le 0\end{cases}\qquad \mathrm{ReLU}'(z_o)=\mathrm{ReLU}'(2)=1`,
+    R`\delta_o=\frac{\partial L}{\partial z_o}=\frac{\partial L}{\partial \hat y}\cdot\mathrm{ReLU}'(z_o)=-4\cdot1=\mathbf{-4}`]},
+
+{ph:2, e:{fe:L2, fn:['h1','h2','h3','o'], flow:[L2,'b'], tag:{o:['δₒ = −4','b']},
+          elx:{v1:['∇ −4·6 = −24','g'],v2:['∇ −4·4 = −16','g'],v3:['∇ −4·0 = 0','g']}, biasx:{o:['∇b = −4 · 1 = −4','g']}},
+ t:{tr:'2. katman gradient\'leri', en:'Layer-2 gradients'},
+ th:{tr:R`<p>Üçüncü halka: \(z_o=\sum_j w_j a_j+b\) olduğundan \(\partial z_o/\partial w_j=a_j\).</p>
+<p><b>Altın kural:</b> bir okun (ağırlığın) gradient'i = <b>okun sağ ucuna gelen hata sinyali δ × okun sol başındaki değer</b>. Bias'ın sol başında hep <b>1</b> varmış gibi düşün.</p>
+<div class="ana"><b>Analoji: suçu paylaştırmak.</b> Loss “ben yanlışım” der. Bir ağırlık bu tahmine ne kadar büyük bir değer taşıdıysa o kadar sorumludur. \(a_1=6\) en büyük katkıyı taşıdı, en büyük gradient'i o alır. \(a_3=0\) hiçbir şey taşımadı, \(w_3\)'ün gradient'i 0.</div>`,
+     en:R`<p>Third link: \(z_o=\sum_j w_j a_j+b\), so \(\partial z_o/\partial w_j=a_j\).</p>
+<p><b>Golden rule:</b> the gradient of an arrow (weight) = <b>the error signal δ arriving at its right end × the value at its left end</b>. Think of the bias as an arrow that always carries <b>1</b>.</p>
+<div class="ana"><b>Analogy: sharing the blame.</b> The loss says “I am wrong”. A weight is responsible in proportion to the value it carried into the prediction. \(a_1=6\) carried the most, so \(w_1\) gets the largest gradient. \(a_3=0\) carried nothing, so \(w_3\) gets gradient 0.</div>`},
+ m:[R`\frac{\partial z_o}{\partial w_j}=a_j,\qquad \frac{\partial z_o}{\partial b^{(2)}}=1`,
+    R`\frac{\partial L}{\partial w^{(2)}}=\delta_o\,a=-4\cdot(6,\,4,\,0)=(\mathbf{-24},\,\mathbf{-16},\,\mathbf{0})`,
+    R`\frac{\partial L}{\partial b^{(2)}}=\delta_o\cdot1=\mathbf{-4}`]},
+
+{ph:3, p:{el:{v1:['3.4','n'],v2:['−0.4','n'],v3:['3','n']}, bias:{o:['b = 4.4','n']}},
+ e:{fe:L2, fn:['o'], elx:{v1:['1 → 3.4','n'],v2:['−2 → −0.4','n'],v3:['3 → 3','n']}, biasx:{o:['b: 4 → 4.4','n']}, tag:{o:['w ← w − 0.1·∇','n']}},
+ t:{tr:'2. katmanı güncelle', en:'Update layer 2'},
+ th:{tr:R`<p>Gradient descent: <b>yeni = eski − η × gradient</b>.</p>
+<p>Gradient negatifse “eksi × eksi = artı” olur ve ağırlık <b>artar</b>. \(w_1\), \(w_2\) ve \(b\) artıyor, bu da \(z_o\)'yu ve \(\hat y\)'yi yükseltir. İstediğimiz buydu. \(w_3\) değişmez.</p>
+<p><b>Dikkat:</b> yeni değerleri ayrı bir satıra yaz. 1. katmanın gradient'ini hesaplarken <b>eski</b> \(w^{(2)}=(1,-2,3)\) kullanılır. Önce bütün gradient'leri hesapla, sonra güncelle.</p>`,
+     en:R`<p>Gradient descent: <b>new = old − η × gradient</b>.</p>
+<p>A negative gradient gives “minus × minus = plus”, so the weight <b>increases</b>. \(w_1\), \(w_2\) and \(b\) go up, which raises \(z_o\) and \(\hat y\). That is what we wanted. \(w_3\) does not change.</p>
+<p><b>Careful:</b> write the new values separately. The layer-1 gradients use the <b>old</b> \(w^{(2)}=(1,-2,3)\). Compute every gradient first, then update.</p>`},
+ m:[R`w^{(2)}\leftarrow w^{(2)}-\eta\,\frac{\partial L}{\partial w^{(2)}}=(1,\,-2,\,3)-0.1\cdot(-24,\,-16,\,0)`,
+    R`=(1+2.4,\;-2+1.6,\;3-0)=(\mathbf{3.4},\,\mathbf{-0.4},\,\mathbf{3})`,
+    R`b^{(2)}\leftarrow 4-0.1\cdot(-4)=\mathbf{4.4}`]},
+
+{ph:4, e:{fe:L2, fn:['h1','h2','h3','o'], flow:[L2,'b'], elx:{v1:['× 1','g'],v2:['× (−2)','g'],v3:['× 3','g']},
+          tag:{o:['δₒ = −4','b'],h1:['∂L/∂a₁ = −4','b'],h2:['∂L/∂a₂ = 8','b'],h3:['∂L/∂a₃ = −12','b']}},
+ t:{tr:'Sinyali 1. katmana taşı', en:'Carry the signal back to layer 1'},
+ th:{tr:R`<p>Şimdi aynı fikri bir katman daha geriye uygula. \(\delta_o\) sinyali çıkıştan hidden nöronlara, <b>geldiği okların üzerinden</b> geri gider.</p>
+<p><b>İkinci kural:</b> sinyal bir oktan geri geçerken <b>o okun ağırlığıyla çarpılır</b>. Sebebi: \(z_o\), \(a_j\)'ye \(w_j\) katsayısıyla bağlı, yani \(\partial z_o/\partial a_j=w_j\).</p>
+<p>Burada <b>eski</b> ağırlıklar \((1,-2,3)\) kullanılır. Forward'da hangi ağırlık kullanıldıysa gradient de onunla hesaplanır.</p>`,
+     en:R`<p>Now apply the same idea one layer further back. The signal \(\delta_o\) travels from the output to the hidden neurons <b>along the arrows it came through</b>.</p>
+<p><b>Second rule:</b> when the signal goes back through an arrow it is <b>multiplied by that arrow's weight</b>, because \(z_o\) depends on \(a_j\) with coefficient \(w_j\): \(\partial z_o/\partial a_j=w_j\).</p>
+<p>Use the <b>old</b> weights \((1,-2,3)\) here: the gradient is computed with the weights the forward pass used.</p>`},
+ m:[R`z_o=w_1a_1+w_2a_2+w_3a_3+b\;\Rightarrow\;\frac{\partial z_o}{\partial a_j}=w_j`,
+    R`\frac{\partial L}{\partial a_j}=\delta_o\,w_j=-4\cdot(1,\,-2,\,3)=(\mathbf{-4},\,\mathbf{8},\,\mathbf{-12})`]},
+
+{ph:4, e:{fe:[], fn:['h1','h2','h3'], gate:{h1:'open',h2:'open',h3:'closed'},
+          tag:{h1:['δ₁ = −4 · 1 = −4','b'],h2:['δ₂ = 8 · 1 = 8','b'],h3:['δ₃ = −12 · 0 = 0','b']}},
+ t:{tr:'Hidden ReLU kapıları', en:'The hidden ReLU gates'},
+ th:{tr:R`<p>Hidden nöronların içinde de ReLU var, yani sinyal yine bir <b>kapıdan</b> geçmeli. Bu, 8. adımda çıkışta yaptığımızın aynısı.</p>
+<p>Forward'daki \(z\)'lere bak: \(z=(6,4,-2)\). Kapılar: açık, açık, <b>kapalı</b>.</p>
+<p>\(h_3\)'e −12 gibi büyük bir sinyal geliyor, ama kapı kapalı olduğu için <b>0'a düşüyor</b>. Forward'da “dead” olan nöron backward'da da hiçbir şey öğrenmez.</p>`,
+     en:R`<p>The hidden neurons also contain a ReLU, so the signal must again pass a <b>gate</b>, just as at the output in step 8.</p>
+<p>Look at the forward \(z\) values: \(z=(6,4,-2)\). The gates are open, open, <b>closed</b>.</p>
+<p>A large signal (−12) arrives at \(h_3\), but the gate is closed, so it <b>drops to 0</b>. A neuron that was “dead” in the forward pass learns nothing in the backward pass either.</p>`},
+ m:[R`\mathrm{ReLU}'(z)=\mathrm{ReLU}'(6,\,4,\,-2)=(1,\,1,\,0)`,
+    R`\delta=\frac{\partial L}{\partial z}=\frac{\partial L}{\partial a}\odot\mathrm{ReLU}'(z)=(-4,\,8,\,-12)\odot(1,\,1,\,0)=(\mathbf{-4},\,\mathbf{8},\,\mathbf{0})`,
+    R`\odot:\ \text{element-wise product}`]},
+
+{ph:4, e:{fe:L1, fn:['x1','x2','h1','h2','h3'], flow:[L1,'b'], tag:{h1:['δ₁ = −4','b'],h2:['δ₂ = 8','b'],h3:['δ₃ = 0','b']},
+          elx:{w11:['−4·(−1) = 4','g'],w12:['−4·2 = −8','g'],w21:['8·(−1) = −8','g'],w22:['8·2 = 16','g'],w31:['0·(−1) = 0','g'],w32:['0·2 = 0','g']},
+          biasx:{h1:['∇b = −4','g'],h2:['∇b = 8','g'],h3:['∇b = 0','g']}},
+ t:{tr:'1. katman gradient\'leri', en:'Layer-1 gradients'},
+ th:{tr:R`<p><b>Altın kural yine aynı:</b> okun gradient'i = okun <b>sağ ucundaki δ</b> × okun <b>sol başındaki değer</b>. 1. katmanda sol baştaki değer girdidir: \(x=(-1,2)\).</p>
+<p>Örnek: \(x_2\)'den \(h_2\)'ye giden ok için \(\delta_2\cdot x_2=8\cdot2=16\).</p>
+<p>Altı okun hepsini birden yazınca bir matris çıkar: \(\delta\,x^\top\) (dış çarpım: δ sütun, x satır). Matris ağırlık matrisiyle <b>aynı boyutta</b> (3×2) olmalı, bunu kontrol et. Bias'ların gradient'i doğrudan δ'dır.</p>`,
+     en:R`<p><b>Same golden rule:</b> gradient of an arrow = <b>δ at its right end</b> × <b>value at its left end</b>. In layer 1 the value at the left end is the input \(x=(-1,2)\).</p>
+<p>Example: the arrow from \(x_2\) to \(h_2\) gets \(\delta_2\cdot x_2=8\cdot2=16\).</p>
+<p>Writing all six arrows at once gives a matrix: \(\delta\,x^\top\) (outer product: δ as a column, x as a row). Check that it has the <b>same shape</b> as the weight matrix (3×2). The bias gradients are simply δ.</p>`},
+ m:[R`\frac{\partial L}{\partial W_{jk}}=\delta_j\,x_k`,
+    R`\frac{\partial L}{\partial W^{(1)}}=\delta\,x^{\top}=\begin{bmatrix}-4\\8\\0\end{bmatrix}\begin{bmatrix}-1&2\end{bmatrix}=\begin{bmatrix}\mathbf{4}&\mathbf{-8}\\\mathbf{-8}&\mathbf{16}\\\mathbf{0}&\mathbf{0}\end{bmatrix}`,
+    R`\frac{\partial L}{\partial b^{(1)}}=\delta=(\mathbf{-4},\,\mathbf{8},\,\mathbf{0})`]},
+
+{ph:5, p:{el:{w11:['0.6','n'],w12:['2.8','n'],w21:['4.8','n'],w22:['1.4','n'],w31:['5','n'],w32:['1','n']}, bias:{h1:['b = 3.4','n'],h2:['b = 1.2','n'],h3:['b = 1','n']}},
+ e:{fe:L1, fn:['h1','h2','h3'], elx:{w11:['1 → 0.6','n'],w12:['2 → 2.8','n'],w21:['4 → 4.8','n'],w22:['3 → 1.4','n'],w31:['5 → 5','n'],w32:['1 → 1','n']},
+    biasx:{h1:['b: 3 → 3.4','n'],h2:['b: 2 → 1.2','n'],h3:['b: 1 → 1','n']}},
+ t:{tr:'1. katmanı güncelle', en:'Update layer 1'},
+ th:{tr:R`<p>Aynı kural, her eleman için ayrı ayrı: <b>yeni = eski − 0.1 × gradient</b>.</p>
+<p>İşaret kontrolü: gradient negatifse ağırlık artar (\(W_{12}\): 2 → 2.8), pozitifse azalır (\(W_{11}\): 1 → 0.6, \(W_{22}\): 3 → 1.4).</p>
+<p>\(h_3\)'ün satırı ve bias'ı <b>değişmez</b>, çünkü gradient'leri 0. Dead nöron bu adımda öğrenmedi.</p>`,
+     en:R`<p>Same rule, element by element: <b>new = old − 0.1 × gradient</b>.</p>
+<p>Sign check: a negative gradient increases the weight (\(W_{12}\): 2 → 2.8), a positive one decreases it (\(W_{11}\): 1 → 0.6, \(W_{22}\): 3 → 1.4).</p>
+<p>The row and bias of \(h_3\) do <b>not change</b>, because their gradients are 0. The dead neuron learned nothing in this step.</p>`},
+ m:[R`W^{(1)}\leftarrow\begin{bmatrix}1&2\\4&3\\5&1\end{bmatrix}-0.1\begin{bmatrix}4&-8\\-8&16\\0&0\end{bmatrix}=\begin{bmatrix}\mathbf{0.6}&\mathbf{2.8}\\\mathbf{4.8}&\mathbf{1.4}\\\mathbf{5}&\mathbf{1}\end{bmatrix}`,
+    R`b^{(1)}\leftarrow(3,\,2,\,1)-0.1\cdot(-4,\,8,\,0)=(\mathbf{3.4},\,\mathbf{1.2},\,\mathbf{1})`]},
+
+{ph:6, p:{nv:{h1:'a=8.4',h2:'a=0',h3:'a=0',o:'ŷ=32.96'}, dead:['h2','h3'], loss:{y:'32.96',L:'838.7',cls:'bad'}},
+ e:{flow:[ALL,'f'], gate:{h1:'open',h2:'closed',h3:'closed',o:'open'}, tag:{h1:['z = 8.4','f'],h2:['z = −0.8','b'],h3:['z = −2','b'],o:['zₒ = 32.96','f']}},
+ t:{tr:'Bonus: loss gerçekten düştü mü?', en:'Bonus: did the loss really go down?'},
+ th:{tr:R`<p>Yeni ağırlıklarla forward'ı tekrar yapalım. \(\hat y=32.96\) ve \(L\approx839\) çıkıyor. Loss 4'ten 839'a <b>çıktı</b>!</p>
+<p>Yön doğruydu: \(\hat y\)'nin yükselmesini istedik ve yükseldi. Ama <b>adım çok büyüktü</b>, \(\hat y\) hedefin (4) çok üstüne fırladı. Buna <b>overshoot</b> denir: learning rate çok büyük demektir. Ayrıca \(h_2\) de kapandı (\(z_2=-0.8\)).</p>
+<p>Aynı gradient'lerle \(\eta=0.01\) seçilseydi \(\hat y\approx5.30\) ve \(L\approx1.69\) olurdu, yani loss düşerdi. Sınavda sadece istenen tek adımı yap. Bu örnek, “learning rate büyükse ne olur?” sorusu için iyi bir cevap.</p>
+<div class="ana"><b>Analoji:</b> sisli dağdan iniyorsun. Gradient hangi yönün aşağı olduğunu söyler, ne kadar uzağa adım atacağını söylemez. Dev bir adım atarsan vadinin karşı yamacına çıkarsın.</div>`,
+     en:R`<p>Let us run the forward pass again with the new weights. We get \(\hat y=32.96\) and \(L\approx839\): the loss <b>went up</b> from 4 to 839!</p>
+<p>The direction was right: we wanted \(\hat y\) to go up and it did. But the <b>step was far too large</b>, so \(\hat y\) shot far past the target 4. This is called <b>overshooting</b> and means the learning rate is too large. \(h_2\) also closed (\(z_2=-0.8\)).</p>
+<p>With the same gradients and \(\eta=0.01\) we would get \(\hat y\approx5.30\) and \(L\approx1.69\), so the loss would go down. In the exam, just do the one step asked. This example is a good answer to “what happens if the learning rate is too large?”.</p>
+<div class="ana"><b>Analogy:</b> walking down a foggy mountain. The gradient tells you which way is down, not how far to step. One giant step and you land on the opposite slope of the valley.</div>`},
+ m:{tr:[R`z=W^{(1)}_{\text{yeni}}\,x+b^{(1)}_{\text{yeni}}=(8.4,\,-0.8,\,-2)\;\Rightarrow\;a=(8.4,\,0,\,0)`,
+        R`\hat y=3.4\cdot8.4+(-0.4)\cdot0+3\cdot0+4.4=32.96`,
+        R`L=(32.96-4)^2\approx\mathbf{838.7}\quad(\text{önce }4)`,
+        R`\eta=0.01\text{ ile: }\ \hat y\approx5.30,\ \ L\approx1.69<4`],
+    en:[R`z=W^{(1)}_{\text{new}}\,x+b^{(1)}_{\text{new}}=(8.4,\,-0.8,\,-2)\;\Rightarrow\;a=(8.4,\,0,\,0)`,
+        R`\hat y=3.4\cdot8.4+(-0.4)\cdot0+3\cdot0+4.4=32.96`,
+        R`L=(32.96-4)^2\approx\mathbf{838.7}\quad(\text{before: }4)`,
+        R`\text{with }\eta=0.01:\ \ \hat y\approx5.30,\ \ L\approx1.69<4`]}},
+
+{ph:6, p:{nv:{h1:'',h2:'',h3:'',o:''}, dead:[], loss:{y:'f(zₒ)',L:'(ŷ − t)²',cls:''}},
+ e:{flow:[ALL,'b'],
+    elx:{w11:['δ₁x₁','g'],w12:['δ₁x₂','g'],w21:['δ₂x₁','g'],w22:['δ₂x₂','g'],w31:['δ₃x₁','g'],w32:['δ₃x₂','g'],v1:['δₒa₁','g'],v2:['δₒa₂','g'],v3:['δₒa₃','g']},
+    biasx:{h1:['∇b = δ₁','g'],h2:['∇b = δ₂','g'],h3:['∇b = δ₃','g'],o:['∇b = δₒ','g']},
+    tag:{o:['δₒ = ∂L/∂ŷ · f′(zₒ)','b'],h1:['δ₁ = δₒw₁ · f′(z₁)','b'],h2:['δ₂ = δₒw₂ · f′(z₂)','b'],h3:['δ₃ = δₒw₃ · f′(z₃)','b']}},
+ t:{tr:'Özet: kafandaki resim', en:'Summary: the picture to keep in mind'},
+ th:{tr:R`<p><span class="cf">Forward</span>'da değerler soldan sağa akar. <span class="cb">Backward</span>'da bir hata sinyali δ sağdan sola akar. Geri giderken sadece üç kural var:</p>
+<ol><li><b>Nöronun içinden geçerken</b> kapıyla çarp: \(f'(z)\). ReLU için açıksa 1, kapalıysa 0.</li>
+<li><b>Bir oktan geri geçerken</b> okun ağırlığıyla çarp (eski ağırlık).</li>
+<li><b>Bir okun gradient'i</b> = sağ ucundaki δ × sol başındaki değer. Bias için değer 1'dir.</li></ol>
+<p>Sonra hepsini birden güncelle: \(\theta\leftarrow\theta-\eta\,\nabla\).</p>
+<p><b>Sınav kontrol listesi:</b> çıkış aktivasyonu ne (linear mi ReLU mu)? · \(2(\hat y-t)\) işareti · forward \(z\)'lerinden kapılar · gradient matrisi ağırlıkla aynı boyutta mı? · güncellemeyi en sona bırak.</p>`,
+     en:R`<p>In the <span class="cf">forward</span> pass values flow left to right. In the <span class="cb">backward</span> pass an error signal δ flows right to left. Going back there are only three rules:</p>
+<ol><li><b>Passing through a neuron</b>: multiply by its gate \(f'(z)\). For ReLU: 1 if open, 0 if closed.</li>
+<li><b>Passing back through an arrow</b>: multiply by the arrow's (old) weight.</li>
+<li><b>Gradient of an arrow</b> = δ at its right end × value at its left end. For a bias the value is 1.</li></ol>
+<p>Then update everything at once: \(\theta\leftarrow\theta-\eta\,\nabla\).</p>
+<p><b>Exam checklist:</b> what is the output activation (linear or ReLU)? · sign of \(2(\hat y-t)\) · gates from the forward \(z\) values · does each gradient matrix have the shape of its weights? · do the update last.</p>`},
+ m:[R`\delta_o=\frac{\partial L}{\partial\hat y}\cdot f'(z_o)`,
+    R`\frac{\partial L}{\partial w^{(2)}}=\delta_o\,a,\qquad\frac{\partial L}{\partial b^{(2)}}=\delta_o`,
+    R`\delta=\big(\delta_o\,w^{(2)}\big)\odot f'(z)`,
+    R`\frac{\partial L}{\partial W^{(1)}}=\delta\,x^{\top},\qquad\frac{\partial L}{\partial b^{(1)}}=\delta`,
+    R`\theta\leftarrow\theta-\eta\,\frac{\partial L}{\partial\theta}`]}
+];
+
+/* cumulative persistent state */
+const STATES = [];
+{
+  let cur = JSON.parse(JSON.stringify(BASE));
+  for (const s of STEPS) {
+    const p = s.p || {};
+    for (const k of ['nv','el','bias']) if (p[k]) cur[k] = {...cur[k], ...p[k]};
+    if (p.dead) cur.dead = p.dead.slice();
+    if (p.loss) cur.loss = {...p.loss};
+    STATES.push(JSON.parse(JSON.stringify(cur)));
+  }
+}
+
+/* ---------- build SVG ---------- */
+const svg = document.getElementById('net');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  (parent || svg).appendChild(e); return e;
+}
+const G = {edges:el('g',{}), flows:el('g',{}), dots:el('g',{}), labs:el('g',{}), nodes:el('g',{}), tags:el('g',{}), caps:el('g',{})};
+const REF = {edge:{}, flow:{}, lab:{}, node:{}, val:{}, tag:{}, bias:{}};
+for (const id in E) {
+  const [x1,y1,x2,y2] = ends(E[id]);
+  REF.edge[id] = el('line',{x1,y1,x2,y2,class:'edge'},G.edges);
+  REF.flow[id] = el('line',{x1,y1,x2,y2,class:'flow f'},G.flows);
+  if (id !== 'eo') {
+    const A = N[E[id].a], B = N[E[id].b], t = E[id].t;
+    REF.lab[id] = lab({x:A.x+(B.x-A.x)*t, y:A.y+(B.y-A.y)*t, class:'lab w'},G.labs);
+  }
+}
+for (const id in N) {
+  const n = N[id];
+  const g = el('g',{class:'node'+(n.in?' in':'')},G.nodes);
+  el('circle',{cx:n.x,cy:n.y,r:NR},g);
+  el('text',{x:n.x,y:n.y-12,class:'nm'},g,n.nm);
+  REF.val[id] = el('text',{x:n.x,y:n.y+11,class:'val'},g,'');
+  REF.node[id] = g;
+  REF.tag[id] = lab({x:n.x,y:n.y-50,class:'lab tag b'},G.tags);
+  if (!n.in) REF.bias[id] = lab({x:n.x,y:n.y+52,class:'lab bias w'},G.tags);
+}
+const lossG = el('g',{class:'lossbox'},G.nodes);
+el('rect',{x:LB.x,y:LB.y,width:LB.w,height:LB.h,rx:12},lossG);
+el('text',{x:LB.x+LB.w/2,y:LB.y+20,class:'lt'},lossG,'LOSS');
+el('text',{x:LB.x+LB.w/2,y:LB.y+44,class:'lv'},lossG,'t = 4');
+const lossY = el('text',{x:LB.x+LB.w/2,y:LB.y+66,class:'lv'},lossG,'');
+const lossL = el('text',{x:LB.x+LB.w/2,y:LB.y+94,class:'lL'},lossG,'');
+REF.node.L = lossG;
+const CAPX = [120,420,700,870];
+const capT = CAPX.map(x => el('text',{x,y:424,class:'cap'},G.caps,''));
+
+/* ---------- render ---------- */
+let cur = 0, playing = false, timer = null;
+const seen = new Set([0]);
+const $ = id => document.getElementById(id);
+const DUR = 11000;
+
+function setText(node, txt){
+  if (node.textContent !== txt) {
+    node.textContent = txt;
+    node.classList.remove('pop'); node.getBoundingClientRect(); node.classList.add('pop');
+  }
+  fitPill(node);
+}
+function setCls(node, base, c){ node.setAttribute('class', base + ' ' + c); if (node._bg) node._bg.classList.toggle('dim', / dim/.test(c)); }
+function fitPill(node){
+  const bg = node._bg; if (!bg) return;
+  if (!node.textContent) { bg.setAttribute('width', 0); return; }
+  const b = node.getBBox();
+  bg.setAttribute('x', b.x - 5); bg.setAttribute('y', b.y - 2);
+  bg.setAttribute('width', b.width + 10); bg.setAttribute('height', b.height + 4);
+}
+function lab(attrs, parent){
+  const bg = el('rect',{rx:6,class:'pillbg',width:0,height:0},parent);
+  const t = el('text',attrs,parent,''); t._bg = bg; return t;
+}
+
+function tex(s, display){
+  try { return katex.renderToString(s, {displayMode:display, throwOnError:false}); } catch(e){ return s; }
+}
+function inlineTex(html){ return html.replace(/\\\((.+?)\\\)/g, (_, m) => tex(m, false)); }
+
+function renderSVG(i){
+  const s = STEPS[i], st = STATES[i], e = s.e || {};
+  const fe = e.fe ? new Set(e.fe) : null, fn = e.fn ? new Set(e.fn) : null;
+  const flowIds = e.flow ? new Set(e.flow[0]) : new Set(), dir = e.flow ? e.flow[1] : 'f';
+  // edges + flows
+  for (const id in E) {
+    const dim = fe && !fe.has(id);
+    REF.edge[id].classList.toggle('dim', !!dim);
+    const f = REF.flow[id];
+    f.setAttribute('class', 'flow ' + dir + (flowIds.has(id) ? ' on' : ''));
+    if (REF.lab[id]) {
+      const [txt, c] = (e.elx && e.elx[id]) || st.el[id];
+      setText(REF.lab[id], txt);
+      setCls(REF.lab[id], 'lab', c + (dim ? ' dim' : '')); fitPill(REF.lab[id]);
+    }
+  }
+  // moving dots
+  G.dots.replaceChildren();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) for (const id of flowIds) {
+    const [x1,y1,x2,y2] = ends(E[id]);
+    const c = el('circle',{r:5,class:'dot '+dir},G.dots);
+    const am = el('animateMotion',{dur:'1.6s',repeatCount:'indefinite',path:`M${x1},${y1} L${x2},${y2}`,
+      keyPoints: dir === 'b' ? '1;0' : '0;1', keyTimes:'0;1', calcMode:'linear'}, c);
+    try { am.beginElement(); } catch(err){}
+  }
+  // nodes
+  const dead = new Set(st.dead);
+  for (const id in N) {
+    const g = REF.node[id];
+    const gate = e.gate && e.gate[id];
+    g.setAttribute('class', 'node' + (N[id].in ? ' in' : '') + (dead.has(id) ? ' dead' : '') + (gate ? ' ' + gate : '') + (fn && !fn.has(id) ? ' dim' : ''));
+    const v = st.nv[id];
+    setText(REF.val[id], v);
+    REF.val[id].setAttribute('class', 'val' + (v.length > 5 ? ' sm' : ''));
+    REF.val[id].setAttribute('y', N[id].y + (v ? 11 : 5));
+    const tg = e.tag && e.tag[id];
+    setText(REF.tag[id], tg ? tg[0] : '');
+    if (tg) { setCls(REF.tag[id], 'lab tag', tg[1]); fitPill(REF.tag[id]); }
+    if (REF.bias[id]) {
+      const [bt, bc] = (e.biasx && e.biasx[id]) || st.bias[id];
+      setText(REF.bias[id], bt);
+      setCls(REF.bias[id], 'lab bias', bc + (fn && !fn.has(id) ? ' dim' : '')); fitPill(REF.bias[id]);
+    }
+  }
+  lossG.setAttribute('class', 'lossbox ' + st.loss.cls + (fn && !fn.has('L') ? ' dim' : ''));
+  setText(lossY, 'ŷ = ' + st.loss.y);
+  setText(lossL, 'L = ' + st.loss.L);
+}
+
+function render(i, user){
+  cur = Math.max(0, Math.min(STEPS.length - 1, i)); seen.add(cur);
+  const s = STEPS[cur], u = UI[lang];
+  $('cnt').textContent = `${u.step} ${cur + 1} / ${STEPS.length}`;
+  $('stitle').textContent = s.t[lang];
+  // phases
+  [...$('phases').children].forEach((li, k) => {
+    li.classList.toggle('on', k === s.ph); li.classList.toggle('done', k < s.ph);
+    li.style.setProperty('--ph', PHC[k]);
+  });
+  renderSVG(cur);
+  const th = $('think'); th.innerHTML = inlineTex(s.th[lang]); th.classList.remove('fade'); void th.offsetWidth; th.classList.add('fade');
+  const ms = Array.isArray(s.m) ? s.m : s.m[lang];
+  const mt = $('math'); mt.innerHTML = ms.map(x => '<div class="eq">' + tex(x, true) + '</div>').join('');
+  mt.classList.remove('fade'); void mt.offsetWidth; mt.classList.add('fade');
+  [...$('dots').children].forEach((b, k) => { b.classList.toggle('on', k === cur); b.classList.toggle('seen', seen.has(k) && k !== cur); b.setAttribute('aria-current', k === cur ? 'step' : 'false'); });
+  $('prev').disabled = cur === 0; $('next').disabled = cur === STEPS.length - 1;
+  if (playing) armTimer();
+  if (user && playing && cur === STEPS.length - 1) stop();
+}
+
+function armTimer(){
+  clearTimeout(timer);
+  const bar = $('bar'); bar.classList.remove('run'); void bar.offsetWidth;
+  if (cur >= STEPS.length - 1) { stop(); return; }
+  bar.style.animationDuration = DUR + 'ms'; bar.classList.add('run');
+  timer = setTimeout(() => render(cur + 1), DUR);
+}
+function stop(){ playing = false; clearTimeout(timer); $('bar').classList.remove('run'); $('play').textContent = UI[lang].play; }
+function play(){ if (cur >= STEPS.length - 1) cur = -1; playing = true; $('play').textContent = UI[lang].pause; if (cur < 0) render(0); else armTimer(); }
+
+function chrome(){
+  const u = UI[lang];
+  root.lang = lang;
+  document.title = u.title + ' · DL200';
+  $('h1').textContent = u.title; $('sub').textContent = u.sub;
+  $('prev').textContent = u.prev; $('next').textContent = u.next; $('play').textContent = playing ? u.pause : u.play;
+  $('hthink').textContent = u.think; $('hmath').textContent = u.math; $('back').textContent = u.back; $('kbd').textContent = u.kbd;
+  $('phases').innerHTML = u.phases.map(p => `<li>${p}</li>`).join('');
+  $('legend').innerHTML = `<span class="lf">${u.lf}</span><span class="lb">${u.lb}</span><span class="ln">${u.ln}</span>`;
+  capT.forEach((t, k) => t.textContent = u.caps[k]);
+  svg.setAttribute('aria-label', u.title);
+  $('lt').setAttribute('aria-pressed', lang === 'tr'); $('le').setAttribute('aria-pressed', lang === 'en');
+}
+
+$('dots').innerHTML = STEPS.map((_, k) => `<button aria-label="${k + 1}"></button>`).join('');
+[...$('dots').children].forEach((b, k) => b.addEventListener('click', () => render(k, true)));
+$('prev').addEventListener('click', () => render(cur - 1, true));
+$('next').addEventListener('click', () => render(cur + 1, true));
+$('play').addEventListener('click', () => playing ? stop() : play());
+$('lt').addEventListener('click', () => { lang = 'tr'; store.set('dl200.lang', 'tr'); chrome(); render(cur); });
+$('le').addEventListener('click', () => { lang = 'en'; store.set('dl200.lang', 'en'); chrome(); render(cur); });
+$('th').addEventListener('click', () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const v = dark ? 'light' : 'dark'; root.dataset.theme = v; store.set('dl200.theme', v);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.closest && ev.target.closest('input,textarea')) return;
+  if (ev.key === 'ArrowRight') { render(cur + 1, true); ev.preventDefault(); }
+  else if (ev.key === 'ArrowLeft') { render(cur - 1, true); ev.preventDefault(); }
+  else if (ev.key === ' ') { playing ? stop() : play(); ev.preventDefault(); }
+});
+const startStep = parseInt((location.hash.match(/^#s(\d+)$/) || [])[1] || '1', 10) - 1;
+chrome(); render(isNaN(startStep) ? 0 : startStep);
+if (document.fonts) document.fonts.ready.then(() => svg.querySelectorAll('text.lab').forEach(fitPill));
+</script>
+</body>
+</html>
